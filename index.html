@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Home Energy — Sensor-Based Power Saving Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: { 950: '#070D1F', 900: '#0B132B', 800: '#1C2541', 700: '#2A365B' },
+            emerald: { 500: '#10B981', 600: '#059669' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #F4F6F9; color: #0F172A; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    .pulse-dot { animation: pulseRing 2s infinite; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500 selection:text-white">
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-navy-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full grid md:grid-cols-2 overflow-hidden border border-slate-200">
+      <div class="bg-navy-900 text-white p-8 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-3 mb-8">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <div>
+              <h2 class="font-bold text-lg tracking-tight">Smart Home Energy</h2>
+              <p class="text-xs text-emerald-400 font-medium">Save Energy. Live Smarter.</p>
+            </div>
+          </div>
+          <h3 class="text-2xl font-bold leading-snug mb-3">Edge-First Sensor &amp; Power Automation Console</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">Dual-sensor PIR + 60GHz micro-motion radar telemetry, zero-cloud local hub execution, and AES-256 encrypted appliance switching.</p>
+        </div>
+        <div class="space-y-3 pt-8 border-t border-white/10 text-xs text-slate-300">
+          <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> AES-256 End-to-End Local Session</div>
+          <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Multi-Factor Hardware Token Ready</div>
+          <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Illustrative Prototype Telemetry Mode</div>
+        </div>
+      </div>
+      <div class="p-8 flex flex-col justify-center">
+        <div class="flex gap-2 mb-6 bg-slate-100 p-1 rounded-xl">
+          <button onclick="switchAuthTab('login')" id="tabLoginBtn" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-navy-900 shadow-sm">Sign In</button>
+          <button onclick="switchAuthTab('register')" id="tabRegisterBtn" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600">Create Account</button>
+        </div>
+        <form onsubmit="handleAuthSubmit(event)" class="space-y-4">
+          <div id="registerNameWrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Full Name / Homeowner</label>
+            <input type="text" placeholder="Aarav Sharma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Email Address</label>
+            <input type="email" value="admin@smarthome-energy.io" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="block text-xs font-semibold text-slate-600 uppercase">Password</label>
+              <button type="button" onclick="showToast('Password recovery link sent to registered local hub email.')" class="text-xs font-medium text-emerald-600 hover:underline">Forgot password?</button>
+            </div>
+            <input type="password" value="••••••••••••" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked class="rounded text-emerald-600 focus:ring-emerald-500" />
+              <span>Verify 2FA Local Hub Key</span>
+            </label>
+            <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">TLS 1.3 / AES-256</span>
+          </div>
+          <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-semibold text-sm transition shadow-lg shadow-navy-900/20">
+            Access Smart Home Console
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="min-h-screen flex">
+    <aside class="w-68 bg-navy-900 text-white flex flex-col justify-between shrink-0 border-r border-navy-800 select-none">
+      <div>
+        <div class="p-6 border-b border-white/10 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-navy-950 shadow-lg shadow-emerald-500/30">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </div>
+          <div>
+            <div class="font-bold text-base tracking-tight leading-none">Smart Home Energy</div>
+            <div class="text-[11px] text-emerald-400 font-medium mt-1">Save Energy. Live Smarter.</div>
+          </div>
+        </div>
+        <nav class="p-4 space-y-1 text-sm" id="sidebarNav">
+          <button onclick="navigate('dashboard')" data-view="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            Overview Dashboard
+          </button>
+          <button onclick="navigate('rooms')" data-view="rooms" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-white/5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/></svg>
+            Room Monitoring
+          </button>
+          <button onclick="navigate('devices')" data-view="devices" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-white/5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+            Device Control
+          </button>
+          <button onclick="navigate('automation')" data-view="automation" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-white/5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+            Smart Automation
+          </button>
+          <button onclick="navigate('analytics')" data-view="analytics" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-white/5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            Live Energy Analytics
+          </button>
+          <button onclick="navigate('architecture')" data-view="architecture" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-white/5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
+            Sensors &amp; IoT Mesh
+          </button>
+          <button onclick="navigate('alerts')" data-view="alerts" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-white/5">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+              Alerts &amp; Logs
+            </span>
+            <span id="alertBadge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-500 text-navy-950">4</span>
+          </button>
+          <button onclick="navigate('reports')" data-view="reports" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-white/5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            Savings, Offline &amp; Security
+          </button>
+        </nav>
+      </div>
+      <div class="p-4 m-4 rounded-2xl bg-navy-800/90 border border-white/10 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-300">Edge Hub #SH-01</span>
+          <span id="hubNetworkBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">ONLINE + LOCAL</span>
+        </div>
+        <div class="text-[11px] text-slate-400 leading-relaxed">
+          Zigbee / Thread Mesh • AES-256 Encrypted • 2+ Yr Sensor Battery
+        </div>
+        <button onclick="openAuthModal()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white transition flex items-center justify-center gap-2">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          Lock Console / Auth Screen
+        </button>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-white border-b border-slate-200 px-8 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-20">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 id="pageTitle" class="text-xl font-bold text-navy-900">Overview Dashboard</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Illustrative Prototype Telemetry</span>
+          </div>
+          <p id="pageSubtitle" class="text-xs text-slate-500 mt-0.5">Real-time occupancy sensing, micro-motion radar presence &amp; automated load reduction</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="px-3.5 py-2 rounded-xl bg-navy-900 text-white flex items-center gap-2.5 shadow-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-dot"></span>
+            <span class="text-xs text-slate-300">Live Load:</span>
+            <span id="headerKw" class="text-sm font-bold text-emerald-400">1.25 kW</span>
+            <span id="headerWatts" class="text-xs text-slate-400">(1,250 W)</span>
+          </div>
+          <button onclick="simulateVacantRoom()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition border border-slate-200">Simulate Vacant Room</button>
+          <button onclick="simulateStillPerson()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition border border-emerald-200">Test Radar (Sitting Still)</button>
+          <button onclick="toggleOfflineMode()" id="offlineToggleBtn" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition border border-slate-200">Simulate Internet Outage</button>
+        </div>
+      </header>
+
+      <main class="p-8 space-y-6 flex-1 overflow-y-auto custom-scroll">
+        <section id="view-dashboard" class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-5">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase"><span>Current Usage</span><span class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Live</span></div>
+              <div id="kpiKw" class="text-2xl font-extrabold text-navy-900 mt-2">1.25 kW</div>
+              <div id="kpiWattsSub" class="text-xs text-slate-500 mt-1">1,250 W active draw • Sample data</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase"><span>Energy Saved</span><span class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">+6.4% vs last wk</span></div>
+              <div id="kpiSavedPct" class="text-2xl font-extrabold text-emerald-600 mt-2">28%</div>
+              <div class="text-xs text-slate-500 mt-1">142 kWh avoided • Prototype metric</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase"><span>Est. Monthly Bill</span><span class="text-navy-800 bg-slate-100 px-2 py-0.5 rounded-md">INR Tariff</span></div>
+              <div id="kpiBill" class="text-2xl font-extrabold text-navy-900 mt-2">₹1,850</div>
+              <div class="text-xs text-slate-500 mt-1">Down from ₹2,570 baseline (Illustrative)</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase"><span>Active Devices</span><span class="w-2 h-2 rounded-full bg-emerald-500"></span></div>
+              <div id="kpiActiveCount" class="text-2xl font-extrabold text-navy-900 mt-2">5</div>
+              <div class="text-xs text-slate-500 mt-1">Across occupied zones</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase"><span>Inactive / Auto-Off</span><span class="w-2 h-2 rounded-full bg-slate-400"></span></div>
+              <div id="kpiInactiveCount" class="text-2xl font-extrabold text-slate-700 mt-2">3</div>
+              <div class="text-xs text-slate-500 mt-1">Zero phantom standby drain</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="text-base font-bold text-navy-900">Daily &amp; Weekly Electricity Consumption (kWh)</h2>
+                  <p class="text-xs text-slate-500">Automated sensor cutoffs vs. unoptimized baseline (Illustrative prototype figures)</p>
+                </div>
+                <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                  <button onclick="setDashChartMode('weekly')" id="btnChartWeekly" class="px-3 py-1.5 rounded-lg bg-white text-navy-900 shadow-sm">Weekly View</button>
+                  <button onclick="setDashChartMode('daily')" id="btnChartDaily" class="px-3 py-1.5 rounded-lg text-slate-600">24-Hr Hourly</button>
+                </div>
+              </div>
+              <div class="h-72"><canvas id="dashboardEnergyChart"></canvas></div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-4">
+                  <h2 class="text-base font-bold text-navy-900">Recent Edge Automation</h2>
+                  <span class="text-xs font-semibold text-emerald-600">Local Hub Active</span>
+                </div>
+                <div id="dashboardActivityList" class="space-y-3"></div>
+              </div>
+              <button onclick="navigate('automation')" class="mt-4 w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-semibold transition">Configure Automation Rules &amp; Grace Period →</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-bold text-navy-900">Zone Occupancy &amp; Radar Summary</h2>
+                <button onclick="navigate('rooms')" class="text-xs font-semibold text-emerald-600 hover:underline">Manage All Rooms →</button>
+              </div>
+              <div id="dashRoomMiniGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-bold text-navy-900">Quick Appliance Switching</h2>
+                <button onclick="navigate('devices')" class="text-xs font-semibold text-emerald-600 hover:underline">Full Control Panel →</button>
+              </div>
+              <div id="dashDeviceQuickList" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-rooms" class="hidden space-y-6">
+          <div class="bg-navy-900 text-white rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-lg font-bold">Dual-Sensor Room Occupancy &amp; Micro-Motion Radar Grid</h2>
+              <p class="text-xs text-slate-300 mt-1">Combines ultra-low-power PIR motion wake-up (&gt;2-year battery) with 60GHz mmWave micro-motion radar to detect stationary occupants.</p>
+            </div>
+            <div class="flex items-center gap-3 text-xs">
+              <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-semibold">Smart Sleep Protocol: ON</span>
+              <span class="px-3 py-1.5 rounded-xl bg-white/10 text-slate-200 font-semibold">Target Battery: &gt;24 Months</span>
+            </div>
+          </div>
+          <div id="roomsFullGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </section>
+
+        <section id="view-devices" class="hidden space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="flex flex-wrap gap-2" id="deviceRoomFilters">
+              <button onclick="filterDevices('All')" class="dev-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-navy-900 text-white">All Zones</button>
+              <button onclick="filterDevices('Living Room')" class="dev-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Living Room</button>
+              <button onclick="filterDevices('Bedroom')" class="dev-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Bedroom</button>
+              <button onclick="filterDevices('Kitchen')" class="dev-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Kitchen</button>
+              <button onclick="filterDevices('Bathroom')" class="dev-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Bathroom</button>
+            </div>
+            <button onclick="allUnoccupiedOff()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">Cut Power to Vacant Rooms</button>
+          </div>
+          <div id="devicesFullGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5"></div>
+        </section>
+
+        <section id="view-automation" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-base font-bold text-navy-900">Active Automation Policies</h2>
+                  <p class="text-xs text-slate-500">Executed directly on Local Smart Hub with sub-50ms latency</p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">5 Rules Loaded</span>
+              </div>
+              <div id="automationRulesList" class="space-y-3"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+              <h2 class="text-base font-bold text-navy-900">Accidental Shut-Off Prevention</h2>
+              <p class="text-xs text-slate-500 leading-relaxed">Before cutting power in a vacant zone, lights dim to 30% during a configurable grace window while micro-motion radar scans for breathing or subtle posture shifts.</p>
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="flex justify-between text-xs font-semibold">
+                  <span class="text-slate-700">Grace Period Before Cutoff</span>
+                  <span id="graceValueLabel" class="text-emerald-600 font-bold">45 seconds</span>
+                </div>
+                <input type="range" min="15" max="180" step="15" value="45" oninput="updateGracePeriod(this.value)" class="w-full accent-emerald-600 cursor-pointer" />
+                <div class="flex justify-between text-[11px] text-slate-400"><span>15s (Strict)</span><span>90s (Balanced)</span><span>180s (Comfort)</span></div>
+              </div>
+              <div class="p-4 rounded-xl bg-navy-900 text-white space-y-2">
+                <div class="text-xs font-bold text-emerald-400">Dual-Sensor Confirmation Logic</div>
+                <div class="text-xs text-slate-300 leading-relaxed">1. PIR Motion = Inactive<br/>2. 60GHz Micro-Radar = No Chest Micro-Motion<br/>3. Pre-Cutoff Dimming (30%) for <span id="graceInlineText" class="font-bold text-white">45s</span><br/>4. Safe Relay Power Cutoff</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-analytics" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h2 class="text-base font-bold text-navy-900">Real-Time Wattage Load Stream (W)</h2>
+                  <p class="text-xs text-slate-500">Live simulated telemetry reflecting manual &amp; automated appliance switching</p>
+                </div>
+                <span id="analyticsLiveBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">1,250 W Active</span>
+              </div>
+              <div class="h-72"><canvas id="liveWattageChart"></canvas></div>
+            </div>
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+              <h2 class="text-base font-bold text-navy-900">Room-Wise Consumption Share</h2>
+              <p class="text-xs text-slate-500">Current active power distribution by zone</p>
+              <div id="roomConsumptionBars" class="space-y-4 pt-2"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-architecture" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+            <h2 class="text-base font-bold text-navy-900 mb-1">End-to-End Smart Home IoT System Architecture</h2>
+            <p class="text-xs text-slate-500 mb-6">Edge-processed pipeline from room sensors to relay actuation and dashboard telemetry</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4">
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200"><span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Node 01 • Sensing</span><h3 class="font-bold text-sm text-navy-900 mt-1">PIR Motion Sensors</h3><p class="text-xs text-slate-600 mt-1.5">Smart sleep wake-up protocol; &gt;2-year coin/AA battery life.</p></div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200"><span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Node 02 • Precision</span><h3 class="font-bold text-sm text-navy-900 mt-1">Micro-Motion Radar</h3><p class="text-xs text-slate-600 mt-1.5">60GHz mmWave detects stationary breathing &amp; reading posture.</p></div>
+              <div class="p-4 rounded-2xl bg-navy-900 text-white border border-navy-800 shadow-md"><span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Node 03 • Edge Core</span><h3 class="font-bold text-sm mt-1">Local Smart Home Hub</h3><p class="text-xs text-slate-300 mt-1.5">Offline rule engine, Zigbee/Thread coordinator &amp; local DB.</p></div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200"><span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Node 04 • Actuation</span><h3 class="font-bold text-sm text-navy-900 mt-1">Smart Switches &amp; Plugs</h3><p class="text-xs text-slate-600 mt-1.5">Zero-cross relay switching with built-in current/wattage metering.</p></div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200"><span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Node 05 • Loads</span><h3 class="font-bold text-sm text-navy-900 mt-1">Home Appliances</h3><p class="text-xs text-slate-600 mt-1.5">LED lighting, BLDC fans, inverter AC, TV &amp; kitchen loads.</p></div>
+              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200"><span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Node 06 • Control UI</span><h3 class="font-bold text-sm text-navy-900 mt-1">Web &amp; Mobile Console</h3><p class="text-xs text-slate-700 mt-1.5">Real-time kW analytics, overrides, rules &amp; instant alerts.</p></div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-200">
+              <div class="flex gap-3"><div class="w-7 h-7 rounded-lg bg-navy-900 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0">1</div><div><div class="text-xs font-bold text-navy-900">Occupancy Detection</div><p class="text-xs text-slate-500 mt-0.5">PIR triggers on entry; micro-motion radar confirms sustained presence.</p></div></div>
+              <div class="flex gap-3"><div class="w-7 h-7 rounded-lg bg-navy-900 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0">2</div><div><div class="text-xs font-bold text-navy-900">Encrypted Hub Signal</div><p class="text-xs text-slate-500 mt-0.5">Low-energy packet transmitted locally to the Smart Hub via AES-256.</p></div></div>
+              <div class="flex gap-3"><div class="w-7 h-7 rounded-lg bg-navy-900 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0">3</div><div><div class="text-xs font-bold text-navy-900">Rule &amp; Load Evaluation</div><p class="text-xs text-slate-500 mt-0.5">Automation engine checks grace timers, dimming state &amp; appliance wattage.</p></div></div>
+              <div class="flex gap-3"><div class="w-7 h-7 rounded-lg bg-navy-900 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0">4</div><div><div class="text-xs font-bold text-navy-900">Safe Cutoff &amp; Alert</div><p class="text-xs text-slate-500 mt-0.5">Smart relay disconnects idle power safely and logs notification.</p></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-alerts" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+              <div><h2 class="text-base font-bold text-navy-900">System Notifications &amp; Actionable Alerts</h2><p class="text-xs text-slate-500">Automated event stream with one-click remediation</p></div>
+              <button onclick="clearAlerts()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Acknowledge All</button>
+            </div>
+            <div id="alertsFullList" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <section id="view-reports" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base font-bold text-navy-900">Energy Savings &amp; Environmental Impact Report</h2>
+                  <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">Sample Prototype Figures</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">Illustrative savings projection based on automated occupancy cutoffs (not field-measured results)</p>
+              </div>
+              <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                <button onclick="setReportPeriod('daily')" id="repBtnDaily" class="px-3 py-1.5 rounded-lg text-slate-600">Daily</button>
+                <button onclick="setReportPeriod('weekly')" id="repBtnWeekly" class="px-3 py-1.5 rounded-lg text-slate-600">Weekly</button>
+                <button onclick="setReportPeriod('monthly')" id="repBtnMonthly" class="px-3 py-1.5 rounded-lg bg-white text-navy-900 shadow-sm">Monthly</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="reportMetricsGrid"></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-navy-900">Offline Edge Continuity &amp; Power Recovery</h3>
+                <span id="offlineCardStatus" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">Ready</span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed">All sensor pairing, occupancy state machines, and relay schedules run locally on the Smart Home Hub without requiring internet access.</p>
+              <div class="space-y-2.5 text-xs">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"><div><div class="font-bold text-navy-900">Local Automation Engine</div><div class="text-slate-500">Zero-cloud dependency during WAN/ISP dropouts</div></div><span class="font-bold text-emerald-600">Active</span></div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"><div><div class="font-bold text-navy-900">Automatic Power Recovery</div><div class="text-slate-500">Restores pre-outage device states safely after grid return</div></div><button onclick="simulatePowerRecovery()" class="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-semibold hover:bg-navy-800">Test Recovery</button></div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"><div><div class="font-bold text-navy-900">Third-Party Matter / Zigbee Compatibility</div><div class="text-slate-500">Unified local control across multi-vendor smart plugs</div></div><span class="font-bold text-emerald-600">Verified</span></div>
+              </div>
+            </div>
+            <div class="bg-navy-900 text-white rounded-2xl p-6 border border-navy-800 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold">Privacy-First Architecture &amp; Security</h3>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400">Zero-Camera Sensing</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">Uses non-optical PIR and millimeter-wave radar—never cameras or microphones—ensuring complete household visual privacy.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl bg-white/5 border border-white/10"><div class="font-bold text-emerald-400">AES-256 Encryption</div><div class="text-slate-300 mt-1">End-to-end encrypted sensor frames and relay commands.</div></div>
+                <div class="p-3.5 rounded-xl bg-white/5 border border-white/10"><div class="font-bold text-emerald-400">On-Device Analytics</div><div class="text-slate-300 mt-1">Occupancy inference stays inside your home network.</div></div>
+                <div class="p-3.5 rounded-xl bg-white/5 border border-white/10"><div class="font-bold text-emerald-400">Local Data Storage</div><div class="text-slate-300 mt-1">Encrypted SQLite time-series log stored on Hub flash.</div></div>
+                <div class="p-3.5 rounded-xl bg-white/5 border border-white/10"><div class="font-bold text-emerald-400">Multi-Factor Access</div><div class="text-slate-300 mt-1">Hardware-bound session tokens with biometric/2FA lock.</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toastBanner" class="hidden fixed bottom-6 right-6 z-50 bg-navy-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-emerald-500/40 flex items-center gap-3 text-xs font-medium max-w-md">
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toastMessage">System updated</span>
+  </div>
+
+  <script>
+    const state = {
+      offline: false,
+      graceSeconds: 45,
+      deviceFilter: 'All',
+      chartMode: 'weekly',
+      reportPeriod: 'monthly',
+      rooms: [
+        { id: 'living', name: 'Living Room', occupied: true, motion: 'Active PIR', radar: 'Micro-motion Locked', battery: '96% (~2.4 yrs)', autoControl: true },
+        { id: 'bedroom', name: 'Bedroom', occupied: true, motion: 'Idle PIR', radar: 'Breathing Detected (Still)', battery: '94% (~2.3 yrs)', autoControl: true },
+        { id: 'kitchen', name: 'Kitchen', occupied: false, motion: 'No Motion (14m)', radar: 'Clear', battery: '98% (~2.5 yrs)', autoControl: true },
+        { id: 'bathroom', name: 'Bathroom', occupied: false, motion: 'No Motion (28m)', radar: 'Clear', battery: '95% (~2.4 yrs)', autoControl: true }
+      ],
+      devices: [
+        { id: 'd1', name: 'Living Room Smart Lights', room: 'Living Room', type: 'Lights', watts: 60, on: true, dim: 100 },
+        { id: 'd2', name: 'Living Room BLDC Fan', room: 'Living Room', type: 'Fans', watts: 40, on: true },
+        { id: 'd3', name: 'Living Room 4K OLED TV', room: 'Living Room', type: 'Television', watts: 140, on: true },
+        { id: 'd4', name: 'Bedroom Inverter AC', room: 'Bedroom', type: 'Air Conditioner', watts: 960, on: true, temp: 24 },
+        { id: 'd5', name: 'Bedroom Ambient Strip', room: 'Bedroom', type: 'Lights', watts: 50, on: true, dim: 80 },
+        { id: 'd6', name: 'Kitchen Exhaust & Plugs', room: 'Kitchen', type: 'Smart Plugs', watts: 180, on: false },
+        { id: 'd7', name: 'Kitchen Counter Lights', room: 'Kitchen', type: 'Lights', watts: 45, on: false, dim: 100 },
+        { id: 'd8', name: 'Bathroom Vanity & Heater Plug', room: 'Bathroom', type: 'Smart Plugs', watts: 120, on: false }
+      ],
+      rules: [
+        { id: 'r1', title: 'Auto-Off Lights in Vacant Rooms', desc: 'Switches off lighting circuits after grace period when PIR + radar confirm zero occupancy.', enabled: true },
+        { id: 'r2', title: 'Cut Standby Phantom Loads', desc: 'Disconnects idle smart plugs (TV console, kitchen appliances) after 10 mins of inactivity.', enabled: true },
+        { id: 'r3', title: 'Micro-Motion Radar Sedentary Lock', desc: 'Prevents accidental shut-off when a user is reading, working, or sleeping motionless.', enabled: true },
+        { id: 'r4', title: 'Pre-Cutoff 30% Grace Dimming', desc: 'Dims room lights to 30% during grace countdown to give visual warning before power cutoff.', enabled: true },
+        { id: 'r5', title: 'Adaptive Eco AC Setpoint (24°C)', desc: 'Optimizes compressor duty cycle when Bedroom radar detects sleep state.', enabled: true }
+      ],
+      alerts: [
+        { id: 'a1', type: 'auto', title: 'No motion detected in Kitchen', detail: 'PIR + 60GHz radar confirmed empty zone. Kitchen lights & smart plugs switched OFF.', time: '4 mins ago', action: 'Restore Power' },
+        { id: 'a2', type: 'auto', title: 'Unused light switched OFF automatically', detail: 'Bathroom Vanity Light powered down after 45s dimming grace window.', time: '18 mins ago', action: 'View Room' },
+        { id: 'a3', type: 'warn', title: 'High power consumption detected', detail: 'Bedroom Inverter AC compressor peaked at 1.15 kW during afternoon cooling.', time: '42 mins ago', action: 'Set Eco 24°C' },
+        { id: 'a4', type: 'info', title: 'Energy-saving mode activated', detail: 'Daily load reduction reached 28% (Illustrative prototype benchmark).', time: '1 hr ago', action: 'Open Report' }
+      ],
+      liveWattSeries: [1320, 1290, 1410, 1380, 1260, 1250, 1270, 1250]
+    };
+
+    const viewMeta = {
+      dashboard: ['Overview Dashboard', 'Real-time occupancy sensing, micro-motion radar presence & automated load reduction'],
+      rooms: ['Room Monitoring', 'Zone-by-zone dual PIR + 60GHz micro-motion radar occupancy & battery telemetry'],
+      devices: ['Device Control Center', 'Direct relay switching, dimmer levels & eco thermostat control'],
+      automation: ['Smart Automation & Rules', 'Configurable grace timers, pre-cutoff dimming & radar anti-shutoff logic'],
+      analytics: ['Live Energy Analytics', 'Real-time wattage stream and room-level load distribution'],
+      architecture: ['Sensors & IoT Mesh Architecture', 'Edge hardware topology and 4-step local automation workflow'],
+      alerts: ['Notifications & Event Logs', 'Automated power cutoff alerts and one-click recovery actions'],
+      reports: ['Savings Report, Offline Mode & Security', 'Illustrative energy savings, offline hub resilience & AES-256 privacy']
+    };
+
+    let dashChart = null;
+    let liveChart = null;
+
+    function navigate(viewId) {
+      document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById('view-' + viewId).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.view === viewId) {
+          btn.className = 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-white/5';
+        }
+      });
+      document.getElementById('pageTitle').textContent = viewMeta[viewId][0];
+      document.getElementById('pageSubtitle').textContent = viewMeta[viewId][1];
+      renderAll();
+    }
+
+    function computeMetrics() {
+      let totalWatts = 0, active = 0, inactive = 0;
+      state.devices.forEach(d => {
+        if (d.on) {
+          const factor = d.dim ? d.dim / 100 : 1;
+          totalWatts += Math.round(d.watts * factor);
+          active++;
+        } else {
+          inactive++;
+        }
+      });
+      const kw = (totalWatts / 1000).toFixed(2);
+      const savedPct = Math.min(42, Math.max(18, Math.round(28 + (3 - active + 5) * 1.5)));
+      const estBill = Math.max(1150, Math.round(1850 - (5 - active) * 110));
+      return { totalWatts, kw, active, inactive, savedPct, estBill };
+    }
+
+    function renderAll() {
+      const m = computeMetrics();
+      document.getElementById('headerKw').textContent = `${m.kw} kW`;
+      document.getElementById('headerWatts').textContent = `(${m.totalWatts.toLocaleString()} W)`;
+      document.getElementById('kpiKw').textContent = `${m.kw} kW`;
+      document.getElementById('kpiWattsSub').textContent = `${m.totalWatts.toLocaleString()} W active draw • Sample data`;
+      document.getElementById('kpiSavedPct').textContent = `${m.savedPct}%`;
+      document.getElementById('kpiBill').textContent = `₹${m.estBill.toLocaleString()}`;
+      document.getElementById('kpiActiveCount').textContent = m.active;
+      document.getElementById('kpiInactiveCount').textContent = m.inactive;
+      document.getElementById('analyticsLiveBadge').textContent = `${m.totalWatts.toLocaleString()} W Active`;
+      document.getElementById('alertBadge').textContent = state.alerts.length;
+
+      renderDashboardWidgets();
+      renderRoomsFull();
+      renderDevicesFull();
+      renderAutomationRules();
+      renderAnalyticsBars(m.totalWatts);
+      renderAlertsFull();
+      renderReportCards();
+      updateCharts();
+    }
+
+    function renderDashboardWidgets() {
+      document.getElementById('dashboardActivityList').innerHTML = state.alerts.slice(0, 4).map(a => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-3">
+          <div><div class="text-xs font-bold text-navy-900">${a.title}</div><div class="text-[11px] text-slate-500 mt-0.5">${a.detail}</div></div>
+          <span class="text-[10px] font-semibold text-slate-400 shrink-0">${a.time}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('dashRoomMiniGrid').innerHTML = state.rooms.map(r => {
+        const roomWatts = state.devices.filter(d => d.room === r.name && d.on).reduce((s, d) => s + Math.round(d.watts * (d.dim ? d.dim / 100 : 1)), 0);
+        return `
+          <div class="p-3.5 rounded-xl border ${r.occupied ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50'}">
+            <div class="flex items-center justify-between"><span class="font-bold text-xs text-navy-900">${r.name}</span><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.occupied ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-700'}">${r.occupied ? 'Occupied' : 'Vacant'}</span></div>
+            <div class="text-xs font-semibold text-slate-700 mt-2">${roomWatts} W live load</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Radar: ${r.radar}</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('dashDeviceQuickList').innerHTML = state.devices.slice(0, 5).map(d => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+          <div><div class="text-xs font-bold text-navy-900">${d.name}</div><div class="text-[11px] text-slate-500">${d.room} • ${d.on ? Math.round(d.watts * (d.dim ? d.dim / 100 : 1)) + ' W' : 'Standby 0 W'}</div></div>
+          <button onclick="toggleDevice('${d.id}')" class="w-11 h-6 rounded-full transition p-0.5 ${d.on ? 'bg-emerald-500' : 'bg-slate-300'}"><div class="w-5 h-5 rounded-full bg-white shadow transform transition ${d.on ? 'translate-x-5' : 'translate-x-0'}"></div></button>
+        </div>
+      `).join('');
+    }
+
+    function renderRoomsFull() {
+      document.getElementById('roomsFullGrid').innerHTML = state.rooms.map(r => {
+        const roomDevices = state.devices.filter(d => d.room === r.name);
+        const roomWatts = roomDevices.filter(d => d.on).reduce((s, d) => s + Math.round(d.watts * (d.dim ? d.dim / 100 : 1)), 0);
+        return `
+          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div><h3 class="text-base font-bold text-navy-900">${r.name}</h3><p class="text-xs text-slate-500">Sensor Node Battery: ${r.battery}</p></div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${r.occupied ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${r.occupied ? '● Occupied' : '○ Unoccupied'}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70"><div class="text-slate-400">Power Draw</div><div class="font-bold text-navy-900 mt-0.5">${roomWatts} W</div></div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70"><div class="text-slate-400">PIR Motion</div><div class="font-bold text-navy-900 mt-0.5">${r.motion}</div></div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70"><div class="text-slate-400">60GHz Radar</div><div class="font-bold text-emerald-700 mt-0.5">${r.radar}</div></div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Connected Appliances</div>
+              ${roomDevices.map(d => `
+                <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50">
+                  <span class="text-xs font-semibold text-navy-900">${d.name} <span class="text-slate-400 font-normal">(${d.watts}W)</span></span>
+                  <button onclick="toggleDevice('${d.id}')" class="px-3 py-1 rounded-lg text-[11px] font-bold ${d.on ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-700'}">${d.on ? 'ON' : 'OFF'}</button>
+                </div>
+              `).join('')}
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+              <span class="text-xs text-slate-500">Auto-Cutoff Control: <strong class="text-emerald-600">Enabled</strong></span>
+              <button onclick="toggleRoomOccupancy('${r.id}')" class="px-3 py-1.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold">Toggle Room Entry/Exit</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDevicesFull() {
+      const filtered = state.deviceFilter === 'All' ? state.devices : state.devices.filter(d => d.room === state.deviceFilter);
+      document.getElementById('devicesFullGrid').innerHTML = filtered.map(d => {
+        const activeWatts = d.on ? Math.round(d.watts * (d.dim ? d.dim / 100 : 1)) : 0;
+        return `
+          <div class="bg-white rounded-2xl p-5 border ${d.on ? 'border-emerald-300 shadow-sm' : 'border-slate-200/80'} flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">${d.type}</span>
+                <button onclick="toggleDevice('${d.id}')" class="w-12 h-6 rounded-full transition p-0.5 ${d.on ? 'bg-emerald-500' : 'bg-slate-300'}"><div class="w-5 h-5 rounded-full bg-white shadow transform transition ${d.on ? 'translate-x-6' : 'translate-x-0'}"></div></button>
+              </div>
+              <h3 class="font-bold text-sm text-navy-900 mt-3">${d.name}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">${d.room}</p>
+            </div>
+            ${d.dim !== undefined ? `<div class="space-y-1"><div class="flex justify-between text-[11px] font-semibold text-slate-600"><span>Brightness Dimmer</span><span>${d.dim}%</span></div><input type="range" min="20" max="100" value="${d.dim}" oninput="setDeviceDim('${d.id}', this.value)" class="w-full accent-emerald-600 cursor-pointer" /></div>` : ''}
+            ${d.temp !== undefined ? `<div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl text-xs"><span class="text-slate-600 font-medium">Eco Setpoint</span><div class="flex items-center gap-2"><button onclick="adjustAcTemp('${d.id}', -1)" class="w-6 h-6 rounded bg-white border border-slate-200 font-bold">-</button><span class="font-bold text-navy-900">${d.temp}°C</span><button onclick="adjustAcTemp('${d.id}', 1)" class="w-6 h-6 rounded bg-white border border-slate-200 font-bold">+</button></div></div>` : ''}
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs"><span class="text-slate-400">Live Draw</span><span class="font-extrabold ${d.on ? 'text-emerald-600' : 'text-slate-400'}">${activeWatts} W</span></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAutomationRules() {
+      document.getElementById('automationRulesList').innerHTML = state.rules.map(rule => `
+        <div class="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-4 ${rule.enabled ? 'bg-white' : 'bg-slate-50 opacity-75'}">
+          <div><div class="text-sm font-bold text-navy-900">${rule.title}</div><div class="text-xs text-slate-500 mt-0.5">${rule.desc}</div></div>
+          <button onclick="toggleRule('${rule.id}')" class="w-12 h-6 rounded-full transition p-0.5 shrink-0 ${rule.enabled ? 'bg-emerald-500' : 'bg-slate-300'}"><div class="w-5 h-5 rounded-full bg-white shadow transform transition ${rule.enabled ? 'translate-x-6' : 'translate-x-0'}"></div></button>
+        </div>
+      `).join('');
+    }
+
+    function renderAnalyticsBars(totalWatts) {
+      document.getElementById('roomConsumptionBars').innerHTML = state.rooms.map(r => {
+        const w = state.devices.filter(d => d.room === r.name && d.on).reduce((s, d) => s + Math.round(d.watts * (d.dim ? d.dim / 100 : 1)), 0);
+        const pct = totalWatts > 0 ? Math.round((w / totalWatts) * 100) : 0;
+        return `<div><div class="flex justify-between text-xs font-semibold mb-1"><span class="text-navy-900">${r.name}</span><span class="text-slate-600">${w} W (${pct}%)</span></div><div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div></div></div>`;
+      }).join('');
+    }
+
+    function renderAlertsFull() {
+      const list = document.getElementById('alertsFullList');
+      if (!state.alerts.length) { list.innerHTML = '<div class="text-xs text-slate-500 py-8 text-center">All notifications acknowledged. System monitoring normally.</div>'; return; }
+      list.innerHTML = state.alerts.map(a => `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-start gap-3"><span class="w-2.5 h-2.5 rounded-full mt-1.5 ${a.type === 'warn' ? 'bg-amber-500' : 'bg-emerald-500'}"></span><div><div class="text-sm font-bold text-navy-900">${a.title}</div><div class="text-xs text-slate-600 mt-0.5">${a.detail}</div><div class="text-[11px] text-slate-400 mt-1">${a.time}</div></div></div>
+          <button onclick="handleAlertAction('${a.id}')" class="px-3.5 py-1.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold">${a.action}</button>
+        </div>
+      `).join('');
+    }
+
+    function renderReportCards() {
+      const dataMap = {
+        daily: [
+          { label: 'Daily Energy Saved', val: '4.8 kWh', sub: '28% reduction vs baseline (Sample)' },
+          { label: 'Estimated Daily Savings', val: '₹38', sub: 'At ₹8.00/kWh residential slab' },
+          { label: 'Automated Cutoffs Today', val: '11 Events', sub: 'Zero false shut-offs via radar' },
+          { label: 'CO₂ Emissions Avoided', val: '3.9 kg', sub: 'Illustrative environmental impact' }
+        ],
+        weekly: [
+          { label: 'Weekly Energy Saved', val: '33.6 kWh', sub: '28% reduction vs baseline (Sample)' },
+          { label: 'Estimated Weekly Savings', val: '₹268', sub: 'Peak evening load trimmed by 31%' },
+          { label: 'Automated Cutoffs / Wk', val: '74 Events', sub: 'Lights, fans & standby plugs' },
+          { label: 'CO₂ Emissions Avoided', val: '27.5 kg', sub: 'Equivalent to 1.3 mature trees/mo' }
+        ],
+        monthly: [
+          { label: 'Monthly Energy Saved', val: '142 kWh', sub: '28% reduction vs 507 kWh baseline' },
+          { label: 'Estimated Bill Reduction', val: '₹720 / mo', sub: 'Projected bill ₹1,850 vs ₹2,570' },
+          { label: 'Standby Waste Eliminated', val: '46 kWh', sub: 'Smart plug zero-drain isolation' },
+          { label: 'CO₂ Emissions Avoided', val: '116 kg', sub: 'Sample prototype sustainability metric' }
+        ]
+      };
+      document.getElementById('reportMetricsGrid').innerHTML = dataMap[state.reportPeriod].map(c => `
+        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200/80"><div class="text-xs font-semibold text-slate-500 uppercase">${c.label}</div><div class="text-2xl font-extrabold text-navy-900 mt-2">${c.val}</div><div class="text-xs text-emerald-700 font-medium mt-1">${c.sub}</div></div>
+      `).join('');
+    }
+
+    function toggleDevice(id) {
+      const dev = state.devices.find(d => d.id === id);
+      if (!dev) return;
+      dev.on = !dev.on;
+      const m = computeMetrics();
+      state.liveWattSeries.push(m.totalWatts);
+      if (state.liveWattSeries.length > 10) state.liveWattSeries.shift();
+      renderAll();
+      showToast(`${dev.name} switched ${dev.on ? 'ON' : 'OFF'} (${m.kw} kW total load).`);
+    }
+
+    function setDeviceDim(id, val) { const dev = state.devices.find(d => d.id === id); if (dev) { dev.dim = Number(val); renderAll(); } }
+    function adjustAcTemp(id, delta) { const dev = state.devices.find(d => d.id === id); if (dev) { dev.temp = Math.min(28, Math.max(18, dev.temp + delta)); dev.watts = Math.max(650, 960 - (dev.temp - 24) * 75); renderAll(); showToast(`${dev.name} setpoint updated to ${dev.temp}°C.`); } }
+    function filterDevices(room) {
+      state.deviceFilter = room;
+      document.querySelectorAll('.dev-filter-btn').forEach(btn => {
+        btn.className = (btn.textContent === room || (room === 'All' && btn.textContent === 'All Zones')) ? 'dev-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-navy-900 text-white' : 'dev-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700';
+      });
+      renderDevicesFull();
+    }
+
+    function toggleRoomOccupancy(roomId) {
+      const room = state.rooms.find(r => r.id === roomId);
+      if (!room) return;
+      room.occupied = !room.occupied;
+      if (room.occupied) {
+        room.motion = 'Active PIR'; room.radar = 'Presence Locked';
+        state.devices.forEach(d => { if (d.room === room.name && d.type === 'Lights') { d.on = true; if (d.dim !== undefined) d.dim = 100; } });
+        showToast(`${room.name}: Occupancy detected — lights restored automatically.`);
+      } else {
+        room.motion = 'No Motion (0m)'; room.radar = 'Clear';
+        state.devices.forEach(d => { if (d.room === room.name) d.on = false; });
+        state.alerts.unshift({ id: 'a' + Date.now(), type: 'auto', title: `No motion detected in ${room.name}`, detail: `Grace period (${state.graceSeconds}s) completed; appliances switched OFF automatically.`, time: 'Just now', action: 'Restore Power' });
+        showToast(`${room.name} vacated: Grace dimming complete → loads switched OFF.`);
+      }
+      renderAll();
+    }
+
+    function allUnoccupiedOff() {
+      const vacantNames = state.rooms.filter(r => !r.occupied).map(r => r.name);
+      state.devices.forEach(d => { if (vacantNames.includes(d.room)) d.on = false; });
+      renderAll();
+      showToast('All appliances in vacant rooms isolated to 0 W.');
+    }
+
+    function simulateVacantRoom() {
+      const living = state.rooms.find(r => r.id === 'living');
+      if (living.occupied) toggleRoomOccupancy('living');
+      else showToast('Living Room is already vacant and powered down. Click "Toggle Room Entry/Exit" in Room Monitoring to re-occupy.');
+    }
+
+    function simulateStillPerson() {
+      const bedroom = state.rooms.find(r => r.id === 'bedroom');
+      bedroom.occupied = true; bedroom.motion = 'Idle PIR (0 macro moves)'; bedroom.radar = '60GHz Micro-Motion Locked';
+      renderAll();
+      showToast('60GHz Micro-Motion Radar detected stationary breathing in Bedroom — accidental shut-off prevented!');
+    }
+
+    function toggleOfflineMode() {
+      state.offline = !state.offline;
+      const badge = document.getElementById('hubNetworkBadge'), btn = document.getElementById('offlineToggleBtn'), cardStatus = document.getElementById('offlineCardStatus');
+      if (state.offline) {
+        badge.textContent = 'OFFLINE • EDGE ACTIVE'; badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40';
+        btn.textContent = 'Restore Internet Link'; btn.className = 'px-3 py-2 rounded-xl bg-amber-500 text-navy-950 text-xs font-bold transition';
+        cardStatus.textContent = 'Offline Mode Active'; cardStatus.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+        showToast('Internet disconnected: Local Smart Hub continues executing occupancy rules offline.');
+      } else {
+        badge.textContent = 'ONLINE + LOCAL'; badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+        btn.textContent = 'Simulate Internet Outage'; btn.className = 'px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition border border-slate-200';
+        cardStatus.textContent = 'Ready'; cardStatus.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700';
+        showToast('Cloud sync restored; local hub telemetry synchronized.');
+      }
+    }
+
+    function simulatePowerRecovery() { showToast('Grid power restored: Local Hub recovered last-known states for occupied rooms while keeping vacant zones OFF.'); }
+    function toggleRule(id) { const r = state.rules.find(x => x.id === id); if (r) { r.enabled = !r.enabled; renderAutomationRules(); showToast(`Rule "${r.title}" ${r.enabled ? 'enabled' : 'paused'}.`); } }
+    function updateGracePeriod(val) { state.graceSeconds = Number(val); document.getElementById('graceValueLabel').textContent = `${val} seconds`; document.getElementById('graceInlineText').textContent = `${val}s`; }
+    function setDashChartMode(mode) { state.chartMode = mode; document.getElementById('btnChartWeekly').className = mode === 'weekly' ? 'px-3 py-1.5 rounded-lg bg-white text-navy-900 shadow-sm' : 'px-3 py-1.5 rounded-lg text-slate-600'; document.getElementById('btnChartDaily').className = mode === 'daily' ? 'px-3 py-1.5 rounded-lg bg-white text-navy-900 shadow-sm' : 'px-3 py-1.5 rounded-lg text-slate-600'; updateCharts(); }
+    function setReportPeriod(period) { state.reportPeriod = period; ['daily', 'weekly', 'monthly'].forEach(p => { const btn = document.getElementById('repBtn' + p.charAt(0).toUpperCase() + p.slice(1)); btn.className = p === period ? 'px-3 py-1.5 rounded-lg bg-white text-navy-900 shadow-sm' : 'px-3 py-1.5 rounded-lg text-slate-600'; }); renderReportCards(); }
+    function handleAlertAction(id) { const alert = state.alerts.find(a => a.id === id); if (!alert) return; if (alert.action === 'Open Report') navigate('reports'); else if (alert.action === 'View Room') navigate('rooms'); else showToast(`Executed action: ${alert.action}`); }
+    function clearAlerts() { state.alerts = []; renderAll(); }
+    function openAuthModal() { document.getElementById('authModal').classList.remove('hidden'); }
+    function switchAuthTab(tab) { const isReg = tab === 'register'; document.getElementById('registerNameWrap').classList.toggle('hidden', !isReg); document.getElementById('authSubmitBtn').textContent = isReg ? 'Create Hub Owner Account' : 'Access Smart Home Console'; document.getElementById('tabLoginBtn').className = !isReg ? 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-navy-900 shadow-sm' : 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600'; document.getElementById('tabRegisterBtn').className = isReg ? 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-navy-900 shadow-sm' : 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600'; }
+    function handleAuthSubmit(e) { e.preventDefault(); document.getElementById('authModal').classList.add('hidden'); showToast('Authenticated via AES-256 session token.'); }
+
+    function updateCharts() {
+      const ctx1 = document.getElementById('dashboardEnergyChart');
+      if (ctx1) {
+        if (dashChart) dashChart.destroy();
+        const isWeekly = state.chartMode === 'weekly';
+        dashChart = new Chart(ctx1, {
+          type: 'bar',
+          data: {
+            labels: isWeekly ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '23:59'],
+            datasets: [
+              { label: 'Unoptimized Baseline (kWh)', data: isWeekly ? [16.8, 17.2, 16.5, 17.9, 18.1, 19.4, 18.6] : [1.4, 1.1, 2.3, 2.8, 3.1, 3.6, 2.2], backgroundColor: '#CBD5E1', borderRadius: 6 },
+              { label: 'Smart Sensor Automated (kWh)', data: isWeekly ? [12.1, 12.4, 11.8, 12.7, 13.0, 13.9, 13.2] : [0.9, 0.7, 1.6, 1.9, 2.2, 2.6, 1.5], backgroundColor: '#10B981', borderRadius: 6 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }, scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } } }
+        });
+      }
+      const ctx2 = document.getElementById('liveWattageChart');
+      if (ctx2) {
+        if (liveChart) liveChart.destroy();
+        liveChart = new Chart(ctx2, {
+          type: 'line',
+          data: {
+            labels: ['-7m', '-6m', '-5m', '-4m', '-3m', '-2m', '-1m', 'Now'],
+            datasets: [{ label: 'Active Household Power (Watts)', data: state.liveWattSeries, borderColor: '#10B981', backgroundColor: 'rgba(16, 185, 129, 0.14)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4, pointBackgroundColor: '#0B132B' }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } } }
+        });
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3800);
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
